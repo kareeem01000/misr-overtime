@@ -47,6 +47,8 @@
   .calgrid .d.today{box-shadow:inset 0 0 0 1.5px #c7cbe0}
   .calgrid .d.on{background:var(--navy);color:#fff;font-weight:700}
   .calgrid .d:active{transform:scale(.94)}
+  .calgrid .d.off{background:#f4f5f8;color:#b9bdcc;cursor:default;pointer-events:none}
+  .calgrid .d.off:active{transform:none}
 
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .chip{display:inline-flex;align-items:center;gap:6px;background:#f2f3fb;border:1px solid #dfe1f2;color:#2b2b6b;border-radius:999px;padding:5px 8px 5px 10px;font-size:13px}
@@ -218,6 +220,7 @@
       if(typeof s.vm==="number") state.vm=s.vm;
     }}
   }catch(e){}
+  dropOffDays();
 
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 
@@ -240,6 +243,14 @@
   }
 
   /* ---------- calendar ---------- */
+  function isOff(k){
+    var d=parseISO(k); if(!d) return false;
+    var w=d.getDay(); return w===5||w===6;   /* الجمعة والسبت أجازة */
+  }
+  function dropOffDays(){
+    state.days=state.days.filter(function(k){ return !isOff(k); }).sort();
+  }
+
   function renderCal(){
     monthLbl.textContent=MONTHS[state.vm]+" "+state.vy;
     calEl.innerHTML="";
@@ -256,9 +267,16 @@
       if(d.getMonth()!==state.vm){ btn.classList.add("other"); }
       else{
         btn.textContent=d.getDate();
-        if(k===tiso) btn.classList.add("today");
-        if(state.days.indexOf(k)>=0) btn.classList.add("on");
-        btn.onclick=(function(kk){ return function(){ toggleDay(kk); }; })(k);
+        if(isOff(k)){
+          btn.classList.add("off");
+          btn.disabled=true;
+          btn.setAttribute("aria-disabled","true");
+          btn.setAttribute("aria-label","أجازة");
+        }else{
+          if(k===tiso) btn.classList.add("today");
+          if(state.days.indexOf(k)>=0) btn.classList.add("on");
+          btn.onclick=(function(kk){ return function(){ toggleDay(kk); }; })(k);
+        }
       }
       calEl.appendChild(btn);
     }
@@ -266,6 +284,7 @@
   }
 
   function toggleDay(k){
+    if(isOff(k)) return;
     var i=state.days.indexOf(k);
     if(i>=0) state.days.splice(i,1); else state.days.push(k);
     state.days.sort();
@@ -368,4 +387,4 @@
 })();
 </script>
 </body>
-</html>
+  </html>
