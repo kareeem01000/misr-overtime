@@ -144,9 +144,8 @@
 
       <div class="fld">
         <label>الموضوع</label>
-        <label class="chkbox" id="boxA"><input type="checkbox" id="subjA"><span>التكليف بمأمورية</span></label>
-        <label class="chkbox" id="boxB"><input type="checkbox" id="subjB"><span>التكليف بالعمل بعد ساعات العمل الرسمية</span></label>
-        <input type="text" id="subjIn" placeholder="أو اكتب موضوع تاني (اختياري)" style="margin-top:8px">
+        <label class="chkbox" id="boxA"><input type="radio" name="subj" id="subjA"><span>التكليف بمأمورية</span></label>
+        <label class="chkbox" id="boxB"><input type="radio" name="subj" id="subjB"><span>التكليف بالعمل بعد ساعات العمل الرسمية</span></label>
       </div>
 
       <div class="fld">
@@ -167,9 +166,6 @@
 
           <div class="tick" id="tickM" style="left:160.4mm;top:92.9mm;width:7mm;height:7.2mm;display:none"><svg viewBox="0 0 7 7" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 3.9 L3.0 5.4 L5.6 1.7" fill="none" stroke="#1b2a6b" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="tick" id="tickS" style="left:94.1mm;top:92.9mm;width:7mm;height:7.2mm;display:none"><svg viewBox="0 0 7 7" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 3.9 L3.0 5.4 L5.6 1.7" fill="none" stroke="#1b2a6b" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-
-          <div class="mask" id="maskSubj" style="left:12.4mm;top:91.4mm;width:80.4mm;height:10.2mm;display:none"></div>
-          <div class="v" id="vSubjCustom" style="right:118.4mm;top:96.5mm;font-size:15pt;display:none"></div>
 
           <div class="v" id="vDays" style="right:44mm;top:121.95mm;font-size:18pt"></div>
 
@@ -212,9 +208,6 @@
   var MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
   var DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
   var DAY_SHORT=["أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت"];
-  var SUBJ_DEFAULT="التكليف بمأمورية";
-  var SUBJ_SECOND="أعمال خاصة بالإدارة";
-  var SUBJ_THIRD="التكليف بالعمل بعد ساعات العمل الرسمية";
   var KEY="mp-memo-v1";
 
   function pad(n){ return n<10 ? "0"+n : ""+n; }
@@ -222,7 +215,8 @@
   function parseISO(s){ var p=(s||"").split("-"); if(p.length!==3) return null; var d=new Date(+p[0], +p[1]-1, +p[2]); return isNaN(d.getTime())?null:d; }
   function today(){ var d=new Date(); return new Date(d.getFullYear(),d.getMonth(),d.getDate()); }
 
-  var state={ p:0, days:[], date:iso(today()), subjA:true, subjB:false, subject:"", works:"", copySec:false, vy:today().getFullYear(), vm:today().getMonth() };
+  var WORKS_DEFAULT="أعمال خاصة بالإدارة";
+  var state={ p:0, days:[], date:iso(today()), subj:"A", works:WORKS_DEFAULT, worksTouched:false, copySec:false, vy:today().getFullYear(), vm:today().getMonth() };
 
   try{
     var raw=localStorage.getItem(KEY);
@@ -230,14 +224,10 @@
       state.p=(s.p===1?1:0);
       state.days=Array.isArray(s.days)?s.days.filter(function(x){return /^\d{4}-\d{2}-\d{2}$/.test(x);}):[];
       state.date=/^\d{4}-\d{2}-\d{2}$/.test(s.date||"")?s.date:state.date;
-      if(typeof s.subjA==="boolean"||typeof s.subjB==="boolean"){
-        state.subjA=!!s.subjA; state.subjB=!!s.subjB;
-        state.subject=typeof s.subject==="string"?s.subject:"";
-      }else if(typeof s.subject==="string"){
-        if(s.subject===SUBJ_DEFAULT){ state.subjA=true; state.subject=""; }
-        else if(s.subject===SUBJ_THIRD){ state.subjB=true; state.subject=""; }
-        else state.subject=s.subject;
-      }
+      if(s.subj==="B"||s.subjB===true) state.subj="B";
+      else if(s.subj==="A"||s.subjA===true) state.subj="A";
+      if(typeof s.works==="string"&&s.works.length){ state.works=s.works; state.worksTouched=true; }
+      else state.works=WORKS_DEFAULT;
       state.works=typeof s.works==="string"?s.works:"";
       state.copySec=!!s.copySec;
       if(typeof s.vy==="number") state.vy=s.vy;
@@ -250,7 +240,7 @@
   var $=function(id){ return document.getElementById(id); };
   var peopleEl=$("people"), adminEl=$("adminNo"), calEl=$("calgrid"), monthLbl=$("monthLbl"),
       chipsEl=$("chips"), cntEl=$("cnt"), hintEl=$("calHint"),
-      dateIn=$("dateIn"), subjIn=$("subjIn"), workIn=$("workIn"), copyEl=$("copySec"),
+      dateIn=$("dateIn"), workIn=$("workIn"), copyEl=$("copySec"),
       subjAEl=$("subjA"), subjBEl=$("subjB"), boxA=$("boxA"), boxB=$("boxB"),
       pvwrap=$("pvwrap"), sheet=$("sheet");
 
@@ -322,21 +312,19 @@
 
   /* ---------- fields ---------- */
   function renderBoxes(){
-    subjAEl.checked=!!state.subjA; subjBEl.checked=!!state.subjB;
-    boxA.classList.toggle("on", !!state.subjA);
-    boxB.classList.toggle("on", !!state.subjB);
+    subjAEl.checked=(state.subj==="A"); subjBEl.checked=(state.subj==="B");
+    boxA.classList.toggle("on", state.subj==="A");
+    boxB.classList.toggle("on", state.subj==="B");
   }
 
   dateIn.value=state.date;
-  subjIn.value=state.subject;
   workIn.value=state.works;
   copyEl.checked=state.copySec;
 
   dateIn.onchange=function(){ if(dateIn.value){ state.date=dateIn.value; save(); renderSheet(); } };
-  subjIn.oninput=function(){ state.subject=subjIn.value; save(); renderSheet(); };
-  subjAEl.onchange=function(){ state.subjA=subjAEl.checked; save(); renderBoxes(); renderSheet(); };
-  subjBEl.onchange=function(){ state.subjB=subjBEl.checked; save(); renderBoxes(); renderSheet(); };
-  workIn.oninput=function(){ state.works=workIn.value; save(); renderSheet(); };
+  subjAEl.onchange=function(){ if(subjAEl.checked){ state.subj="A"; save(); renderBoxes(); renderSheet(); } };
+  subjBEl.onchange=function(){ if(subjBEl.checked){ state.subj="B"; save(); renderBoxes(); renderSheet(); } };
+  workIn.oninput=function(){ state.works=workIn.value; state.worksTouched=true; save(); renderSheet(); };
   copyEl.onchange=function(){ state.copySec=copyEl.checked; save(); renderSheet(); };
 
   $("prev").onclick=function(){ state.vm--; if(state.vm<0){state.vm=11;state.vy--;} save(); renderCal(); };
@@ -383,13 +371,8 @@
     $("vName").textContent=p.name;
     $("vWork").textContent=state.works||"";
 
-    var s=(state.subject||"").trim();
-    $("tickM").style.display = state.subjA?"block":"none";
-    $("tickS").style.display = state.subjB?"block":"none";
-    var custom = s.length>0;
-    $("maskSubj").style.display = custom?"block":"none";
-    $("vSubjCustom").style.display = custom?"block":"none";
-    $("vSubjCustom").textContent = custom? s : "";
+    $("tickM").style.display = (state.subj==="A")?"block":"none";
+    $("tickS").style.display = (state.subj==="B")?"block":"none";
 
     $("tickSec").style.display = state.copySec?"block":"none";
 
@@ -418,4 +401,4 @@
 })();
 </script>
 </body>
-  </html>
+                                          </html>
