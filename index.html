@@ -228,7 +228,6 @@
       else if(s.subj==="A"||s.subjA===true) state.subj="A";
       if(typeof s.works==="string"&&s.works.length){ state.works=s.works; state.worksTouched=true; }
       else state.works=WORKS_DEFAULT;
-      state.works=typeof s.works==="string"?s.works:"";
       state.copySec=!!s.copySec;
       if(typeof s.vy==="number") state.vy=s.vy;
       if(typeof s.vm==="number") state.vm=s.vm;
@@ -401,4 +400,4 @@
 })();
 </script>
 </body>
-                                          </html>
+            </html>
